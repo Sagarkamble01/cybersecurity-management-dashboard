@@ -20,8 +20,13 @@ configure_logging()
 logger = get_logger(__name__)
 
 
-@asynccontextmanager
-async def lifespan(app: FastAPI):
+_db_initialized = False
+
+
+async def ensure_initialized() -> None:
+    global _db_initialized
+    if _db_initialized:
+        return
     settings = get_settings()
     engine = get_engine()
     if settings.DATABASE_URL.startswith("sqlite"):
@@ -31,7 +36,13 @@ async def lifespan(app: FastAPI):
     factory = get_session_factory()
     async with factory() as session:
         await seed_demo_data(session)
+    _db_initialized = True
 
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    settings = get_settings()
+    await ensure_initialized()
     logger.info("AegisVault API started", extra={"extra_data": {"environment": settings.ENVIRONMENT}})
     yield
     await reset_redis_client()
@@ -53,6 +64,11 @@ def create_app() -> FastAPI:
     # Order matters: CORS -> SecurityHeaders -> RateLimit
     app.add_middleware(RateLimitMiddleware)
     app.add_middleware(SecurityHeadersMiddleware)
+
+    @app.middleware("http")
+    async def init_on_cold_start(request: Request, call_next):
+        await ensure_initialized()
+        return await call_next(request)
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.CORS_ORIGINS,

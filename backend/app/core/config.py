@@ -1,3 +1,4 @@
+import os
 import secrets
 from functools import lru_cache
 from typing import Annotated, List
@@ -65,6 +66,16 @@ class Settings(BaseSettings):
             raise ValueError("Wildcard '*' CORS origin is forbidden")
         return origins
 
+    def apply_vercel_defaults(self) -> None:
+        if os.getenv("VERCEL") == "1":
+            if self.DATABASE_URL == "sqlite+aiosqlite:///./aegisvault_dev.db":
+                self.DATABASE_URL = "sqlite+aiosqlite:////tmp/aegisvault_dev.db"
+            for env_host in (os.getenv("VERCEL_URL"), os.getenv("VERCEL_PROJECT_PRODUCTION_URL")):
+                if env_host:
+                    origin = f"https://{env_host}"
+                    if origin not in self.CORS_ORIGINS:
+                        self.CORS_ORIGINS.append(origin)
+
     def validate_production_settings(self) -> None:
         if self.ENVIRONMENT == "production":
             for name in ("JWT_SECRET_KEY", "JWT_REFRESH_SECRET_KEY"):
@@ -76,5 +87,6 @@ class Settings(BaseSettings):
 @lru_cache
 def get_settings() -> Settings:
     settings = Settings()
+    settings.apply_vercel_defaults()
     settings.validate_production_settings()
     return settings
