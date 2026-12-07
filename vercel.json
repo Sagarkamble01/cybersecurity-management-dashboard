@@ -3,6 +3,7 @@
   "services": {
     "frontend": {
       "root": "frontend",
+      "framework": "vite",
       "installCommand": "npm install --legacy-peer-deps",
       "rewrites": [
         { "source": "/(.*)", "destination": "/index.html" }
@@ -10,6 +11,7 @@
     },
     "backend": {
       "root": "backend",
+      "framework": "fastapi",
       "entrypoint": "app/main.py"
     }
   },
